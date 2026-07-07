@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Interview — Live Session</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a14;
+      min-height: 100vh;
+      color: #e0e0e0;
+      display: flex;
+      flex-direction: column;
+    }
+    .header {
+      padding: 20px 32px;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .header h1 { font-size: 18px; font-weight: 500; }
+    .timer { font-size: 14px; color: #8888aa; font-variant-numeric: tabular-nums; }
+    .main {
+      flex: 1; display: flex; flex-direction: column;
+      max-width: 800px; margin: 0 auto; width: 100%; padding: 32px 24px;
+    }
+    .question-card {
+      background: rgba(255,255,255,0.05);
+      border-radius: 16px; padding: 24px; margin-bottom: 24px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .question-label { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #6c63ff; margin-bottom: 8px; }
+    .question-text { font-size: 22px; font-weight: 500; line-height: 1.4; min-height: 60px; }
+    .question-text.thinking::after { content: ' ⏳'; animation: pulse 1s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+    .transcript-box {
+      background: rgba(0,0,0,0.3); border-radius: 12px; padding: 20px;
+      min-height: 120px; margin-bottom: 24px; border: 1px solid rgba(255,255,255,0.04);
+      font-size: 15px; line-height: 1.6; color: #b0b0c8;
+      overflow-y: auto; max-height: 240px;
+    }
+    .transcript-box .user { color: #6c63ff; font-weight: 500; }
+    .transcript-box .ai { color: #e040fb; font-weight: 500; }
+    .status-bar {
+      display: flex; gap: 16px; align-items: center; justify-content: center;
+      padding: 16px; background: rgba(255,255,255,0.03);
+      border-radius: 12px; border: 1px solid rgba(255,255,255,0.06);
+    }
+    .status-dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      background: #444; transition: all 0.3s;
+    }
+    .status-dot.listening { background: #00e676; box-shadow: 0 0 12px rgba(0,230,118,0.5); animation: breathe 1.5s infinite; }
+    .status-dot.speaking { background: #e040fb; box-shadow: 0 0 12px rgba(224,64,251,0.5); animation: breathe 1s infinite; }
+    .status-dot.processing { background: #ffab00; box-shadow: 0 0 12px rgba(255,171,0,0.5); animation: breathe 0.8s infinite; }
+    @keyframes breathe { 0%,100% { transform: scale(1); } 50% { transform: scale(1.3); } }
+    .status-text { font-size: 14px; color: #a0a0b8; }
+    .controls { display: flex; gap: 12px; margin-top: 24px; justify-content: center; }
+    .btn {
+      padding: 12px 24px; border: none; border-radius: 10px;
+      font-size: 14px; font-weight: 500; cursor: pointer; transition: all 0.2s;
+      background: rgba(255,255,255,0.06); color: #e0e0e0;
+    }
+    .btn:hover { background: rgba(255,255,255,0.1); }
+    .btn.primary { background: linear-gradient(135deg, #6c63ff, #e040fb); color: #fff; }
+    .btn.primary:hover { opacity: 0.9; }
+    .btn.danger { background: rgba(255,68,68,0.15); color: #ff6b6b; }
+    .btn.danger:hover { background: rgba(255,68,68,0.25); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .evaluation {
+      margin-top: 24px; padding: 20px; border-radius: 12px;
+      background: rgba(108,99,255,0.06); border: 1px solid rgba(108,99,255,0.15);
+      display: none;
+    }
+    .evaluation.visible { display: block; }
+    .scores { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
+    .score-badge {
+      padding: 6px 14px; border-radius: 20px; font-size: 13px;
+      background: rgba(255,255,255,0.06);
+    }
+    .score-badge.high { background: rgba(0,230,118,0.15); color: #00e676; }
+    .score-badge.medium { background: rgba(255,171,0,0.15); color: #ffab00; }
+    .score-badge.low { background: rgba(255,68,68,0.15); color: #ff6b6b; }
+    .feedback-text { margin-top: 12px; font-size: 14px; line-height: 1.5; color: #b0b0c8; }
+    .loading-overlay {
+      position: fixed; inset: 0; background: rgba(10,10,20,0.9);
+      display: flex; align-items: center; justify-content: center;
+      flex-direction: column; z-index: 100; display: none;
+    }
+    .loading-overlay.visible { display: flex; }
+    .spinner { width: 48px; height: 48px; border: 3px solid rgba(255,255,255,0.1); border-top-color: #6c63ff; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="spinner"></div>
+    <p style="margin-top: 16px; color: #a0a0b8;">Generating final report...</p>
+  </div>
+  <div class="header">
+    <h1>🎙️ AI Interview</h1>
+    <div class="timer" id="timer">00:00</div>
+  </div>
+  <div class="main">
+    <div class="question-card">
+      <div class="question-label">Current Question</div>
+      <div class="question-text" id="questionText">Click "Start Interview" to begin.</div>
+    </div>
+    <div class="transcript-box" id="transcriptBox">
+      <div style="color: #666; font-style: italic;">Your transcript will appear here...</div>
+    </div>
+    <div class="status-bar">
+      <div class="status-dot" id="statusDot"></div>
+      <div class="status-text" id="statusText">Not connected</div>
+    </div>
+    <div class="controls">
+      <button class="btn primary" id="startBtn">Start Interview</button>
+      <button class="btn danger" id="stopBtn" disabled>Stop Interview</button>
+      <button class="btn" id="skipBtn" disabled>Skip Question</button>
+    </div>
+    <div class="evaluation" id="evaluationBox">
+      <div style="font-size: 13px; font-weight: 500; color: #6c63ff;">Feedback</div>
+      <div class="scores" id="scoresContainer"></div>
+      <div class="feedback-text" id="feedbackText"></div>
+    </div>
+  </div>
+
+  <script>
+    const SESSION_ID = "{{ session_id }}";
+    const WS_URL = "{{ ws_url }}";
+   
+  </script>
+  <script src="/static/js/recorder.js"></script>
+  <script src="/static/js/player.js"></script>
+  <script src="/static/js/websocket.js"></script>
+</body>
+</html>

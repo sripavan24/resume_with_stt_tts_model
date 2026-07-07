@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Interview Assistant — Upload Resume &amp; Job Description</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #0f0c29 0%, #302b63 50%, #24243e 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #e0e0e0;
+    }
+    .container {
+      background: rgba(255,255,255,0.06);
+      backdrop-filter: blur(20px);
+      border-radius: 24px;
+      padding: 48px;
+      width: 100%;
+      max-width: 560px;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    h1 { font-size: 28px; font-weight: 600; margin-bottom: 8px; }
+    .subtitle { color: #a0a0b8; margin-bottom: 32px; font-size: 14px; }
+    .field-label {
+      font-size: 13px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.5px; color: #8888aa; margin-bottom: 10px;
+    }
+    .field-group { margin-bottom: 24px; }
+    .upload-zone {
+      border: 2px dashed rgba(255,255,255,0.15);
+      border-radius: 16px;
+      padding: 36px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      position: relative;
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: #6c63ff;
+      background: rgba(108,99,255,0.08);
+    }
+    .upload-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer;
+    }
+    .upload-icon { font-size: 40px; margin-bottom: 12px; }
+    .upload-text { font-size: 15px; font-weight: 500; }
+    .upload-hint { font-size: 13px; color: #8888aa; margin-top: 8px; }
+    .file-info {
+      margin-top: 12px; padding: 10px 12px; background: rgba(108,99,255,0.12);
+      border-radius: 8px; display: none; font-size: 13px;
+    }
+    .submit-btn {
+      width: 100%;
+      padding: 16px;
+      margin-top: 8px;
+      background: linear-gradient(135deg, #6c63ff, #e040fb);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .submit-btn:not(:disabled):hover { opacity: 0.9; }
+    .error { background: rgba(255,68,68,0.15); color: #ff6b6b; padding: 12px; border-radius: 8px; margin-top: 16px; font-size: 14px; }
+    .progress-bar { width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; margin-top: 16px; overflow: hidden; display: none; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #6c63ff, #e040fb); transition: width 0.3s; }
+    .processing { text-align: center; margin-top: 16px; display: none; }
+    .processing span { animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>AI Interview Assistant</h1>
+    <p class="subtitle">Upload your resume and the job description to start a tailored voice interview</p>
+
+    <form id="uploadForm" enctype="multipart/form-data" method="POST" action="/">
+      {% csrf_token %}
+
+      <div class="field-group">
+        <div class="field-label">Resume</div>
+        <div class="upload-zone" id="resumeDropZone">
+          <input type="file" name="resume" id="resumeInput" accept=".pdf" required>
+          <div class="upload-icon">📄</div>
+          <div class="upload-text">Drop your resume PDF here</div>
+          <div class="upload-hint">or click to browse</div>
+        </div>
+        <div class="file-info" id="resumeFileInfo"></div>
+      </div>
+
+      <div class="field-group">
+        <div class="field-label">Job Description</div>
+        <div class="upload-zone" id="jdDropZone">
+          <input type="file" name="job_description" id="jdInput" accept=".pdf" required>
+          <div class="upload-icon">📋</div>
+          <div class="upload-text">Drop the job description PDF here</div>
+          <div class="upload-hint">or click to browse</div>
+        </div>
+        <div class="file-info" id="jdFileInfo"></div>
+      </div>
+
+      <div class="progress-bar" id="progressBar">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="processing" id="processing">
+        <span>Processing your resume and job description...</span>
+      </div>
+
+      <button type="submit" class="submit-btn" id="submitBtn" disabled>Start Interview</button>
+    </form>
+
+    {% if error %}
+    <div class="error">{{ error }}</div>
+    {% endif %}
+  </div>
+
+  <script>
+    function wireUploadZone(zoneId, inputId, infoId) {
+      const dropZone = document.getElementById(zoneId);
+      const fileInput = document.getElementById(inputId);
+      const fileInfo = document.getElementById(infoId);
+
+      fileInput.addEventListener('change', function (e) {
+        const file = e.target.files[0];
+        if (file) {
+          fileInfo.style.display = 'block';
+          fileInfo.textContent = `📎 ${file.name} (${(file.size / 1024).toFixed(1)} KB)`;
+        }
+        updateSubmitState();
+      });
+
+      dropZone.addEventListener('dragover', function (e) {
+        e.preventDefault();
+        this.classList.add('dragover');
+      });
+
+      dropZone.addEventListener('dragleave', function () {
+        this.classList.remove('dragover');
+      });
+
+      dropZone.addEventListener('drop', function (e) {
+        e.preventDefault();
+        this.classList.remove('dragover');
+        const files = e.dataTransfer.files;
+        if (files.length > 0 && files[0].type === 'application/pdf') {
+          fileInput.files = files;
+          const event = new Event('change');
+          fileInput.dispatchEvent(event);
+        }
+      });
+    }
+
+    const submitBtn = document.getElementById('submitBtn');
+    const resumeInput = document.getElementById('resumeInput');
+    const jdInput = document.getElementById('jdInput');
+
+    function updateSubmitState() {
+      submitBtn.disabled = !(resumeInput.files.length > 0 && jdInput.files.length > 0);
+    }
+
+    wireUploadZone('resumeDropZone', 'resumeInput', 'resumeFileInfo');
+    wireUploadZone('jdDropZone', 'jdInput', 'jdFileInfo');
+
+    const progressBar = document.getElementById('progressBar');
+    const progressFill = document.getElementById('progressFill');
+    const processing = document.getElementById('processing');
+    const form = document.getElementById('uploadForm');
+
+    form.addEventListener('submit', function () {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Uploading...';
+      progressBar.style.display = 'block';
+      processing.style.display = 'block';
+      let width = 0;
+      const interval = setInterval(() => {
+        width = Math.min(width + 5, 90);
+        progressFill.style.width = width + '%';
+      }, 300);
+      setTimeout(() => { clearInterval(interval); progressFill.style.width = '100%'; }, 5000);
+    });
+  </script>
+</body>
+</html>

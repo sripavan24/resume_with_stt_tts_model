@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+venv/
+.venv/
+
+# Django
+db.sqlite3
+*.sqlite3
+migrations/
+
+# Outputs
+outputs/
+uploads/
+*.bin
+*.wav
+*.pcm
+
+
+# Environment
+.env
+
+# OS
+.DS_Store
+Thumbs.db

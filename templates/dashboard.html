@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Interview — Final Report</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a14;
+      min-height: 100vh;
+      color: #e0e0e0;
+      padding: 32px 24px;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    .header { margin-bottom: 32px; }
+    .header h1 { font-size: 28px; font-weight: 600; }
+    .header .subtitle { color: #8888aa; margin-top: 4px; font-size: 14px; }
+    .overall-card {
+      background: linear-gradient(135deg, rgba(108,99,255,0.1), rgba(224,64,251,0.05));
+      border-radius: 20px; padding: 32px; text-align: center;
+      border: 1px solid rgba(108,99,255,0.15); margin-bottom: 32px;
+    }
+    .overall-score { font-size: 72px; font-weight: 700; background: linear-gradient(135deg, #6c63ff, #e040fb); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .overall-label { font-size: 14px; color: #8888aa; margin-top: 4px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 32px; }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: rgba(255,255,255,0.03);
+      border-radius: 16px; padding: 24px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .card h3 { font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: #6c63ff; margin-bottom: 16px; }
+    .card ul { list-style: none; }
+    .card li {
+      padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+      font-size: 14px; line-height: 1.5;
+    }
+    .card li:last-child { border-bottom: none; }
+    .strength { color: #00e676; }
+    .weakness { color: #ff6b6b; }
+    .qa-section { margin-top: 32px; }
+    .qa-section h2 { font-size: 20px; margin-bottom: 16px; }
+    .qa-item {
+      background: rgba(255,255,255,0.03);
+      border-radius: 12px; padding: 20px; margin-bottom: 16px;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .qa-item .q { font-weight: 500; margin-bottom: 8px; }
+    .qa-item .a { color: #b0b0c8; font-size: 14px; margin-bottom: 8px; }
+    .qa-item .score {
+      display: inline-flex; gap: 8px; flex-wrap: wrap;
+    }
+    .qa-item .score span {
+      padding: 4px 10px; border-radius: 12px; font-size: 12px;
+      background: rgba(255,255,255,0.05);
+    }
+    .score-bar {
+      width: 100%; height: 6px; background: rgba(255,255,255,0.06);
+      border-radius: 3px; overflow: hidden; margin-top: 8px;
+    }
+    .score-fill {
+      height: 100%; border-radius: 3px;
+      background: linear-gradient(90deg, #6c63ff, #e040fb);
+      transition: width 1s ease;
+    }
+    .transcript-section { margin-top: 40px; }
+    .transcript-item { padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 14px; line-height: 1.6; }
+    .transcript-item .speaker { font-weight: 500; }
+    .transcript-item .speaker.ai { color: #e040fb; }
+    .transcript-item .speaker.candidate { color: #6c63ff; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>📊 Interview Report</h1>
+      <div class="subtitle">{{ resume_name }} — {{ session_id }}</div>
+    </div>
+
+    <div class="overall-card">
+      <div class="overall-score">{{ overall_score|floatformat:0 }}</div>
+      <div class="overall-label">Overall Score</div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>💪 Strengths</h3>
+        <ul id="strengthsList"></ul>
+      </div>
+      <div class="card">
+        <h3>🎯 Areas to Improve</h3>
+        <ul id="weaknessesList"></ul>
+      </div>
+      <div class="card">
+        <h3>📈 Skill Scores</h3>
+        <div id="skillScores"></div>
+      </div>
+      <div class="card">
+        <h3>💡 Suggestions</h3>
+        <ul id="suggestionsList"></ul>
+      </div>
+    </div>
+
+    <div class="qa-section">
+      <h2>Questions & Answers</h2>
+      <div id="qaList"></div>
+    </div>
+
+    <div class="card" style="margin-top: 24px;">
+      <h3>📝 Summary</h3>
+      <p id="summaryText" style="font-size: 15px; line-height: 1.6; color: #b0b0c8;"></p>
+    </div>
+
+    <div class="card transcript-section" style="margin-top: 24px;">
+      <h3>📋 Full Transcript</h3>
+      <div id="transcriptList"></div>
+    </div>
+  </div>
+
+  <script>
+    const report = {{ report|safe }};
+    const skillScores = {{ skill_scores|safe }};
+    const qaData = JSON.parse('{{ qa_data|safe|escapejs }}' || '[]');
+
+    function render() {
+      if (report.strengths) {
+        document.getElementById('strengthsList').innerHTML = report.strengths.map(s => `<li class="strength">✓ ${s}</li>`).join('');
+      }
+      if (report.weaknesses) {
+        document.getElementById('weaknessesList').innerHTML = report.weaknesses.map(w => `<li class="weakness">△ ${w}</li>`).join('');
+      }
+      if (report.improvement_suggestions) {
+        document.getElementById('suggestionsList').innerHTML = report.improvement_suggestions.map(s => `<li>→ ${s}</li>`).join('');
+      }
+      if (report.summary) {
+        document.getElementById('summaryText').textContent = report.summary;
+      }
+
+      const skillDiv = document.getElementById('skillScores');
+      if (Object.keys(skillScores).length > 0) {
+        skillDiv.innerHTML = Object.entries(skillScores).map(([k, v]) =>
+          `<div style="margin-bottom: 12px;">
+            <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+              <span>${k}</span><span>${v}/10</span>
+            </div>
+            <div class="score-bar"><div class="score-fill" style="width:${v * 10}%"></div></div>
+          </div>`
+        ).join('');
+      } else {
+        skillDiv.textContent = 'No skill score data available.';
+      }
+
+      const qaDiv = document.getElementById('qaList');
+      if (qaData.length > 0) {
+        qaDiv.innerHTML = qaData.map((item, i) => {
+          const scores = item.scores || {};
+          const scoreEntries = Object.entries(scores).filter(([k]) => k !== 'overall').map(([k, v]) =>
+            `<span>${k}: ${v}</span>`
+          ).join('');
+          return `
+            <div class="qa-item">
+              <div class="q">Q${i + 1}: ${item.question}</div>
+              <div class="score">${scoreEntries}</div>
+              <div class="score-bar"><div class="score-fill" style="width:${(scores.overall || 0) * 10}%"></div></div>
+              ${item.feedback ? `<div style="margin-top:8px;font-size:13px;color:#8888aa;">${item.feedback}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      } else {
+        qaDiv.innerHTML = '<div style="color: #666;">No Q&A data available.</div>';
+      }
+
+      if (report.transcript && report.transcript.length > 0) {
+        const tl = document.getElementById('transcriptList');
+        tl.innerHTML = report.transcript.map(t =>
+          `<div class="transcript-item">
+            <div class="speaker ai">AI:</div>
+            <div>${t.question}</div>
+            <div class="speaker candidate" style="margin-top:8px;">Candidate:</div>
+            <div>${t.answer || '(no answer)'}</div>
+            ${t.score ? `<div style="font-size:12px;color:#666;margin-top:4px;">Score: ${t.score}/10</div>` : ''}
+          </div>`
+        ).join('');
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
